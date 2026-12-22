@@ -82,7 +82,7 @@ end $$;
 create or replace function public.monster_pesquisa_apagar(p_token text, p_cod bigint)
 returns void language plpgsql volatile security definer set search_path = public as $$
 begin
-  if not monster_ok(p_token, 'admin') then raise exception 'Chave de administrador inválida.'; end if;
+  if not monster_ok(p_token) then raise exception 'Código de acesso inválido.'; end if;
   delete from monster_pesquisas where cod = p_cod;
 end $$;
 

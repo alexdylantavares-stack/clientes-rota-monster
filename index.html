@@ -394,7 +394,7 @@ function openDet(cod){
      <div class="flv">${SAB.map(([k,n])=>`<label><input type="checkbox" id="s-${k}" data-s="${k}"${draft.sab.includes(k)?' checked':''}>${esc(n)}<small>${k}</small></label>`).join('')}</div>
      <textarea id="o-sab" data-ob="sabores" rows="1" placeholder="Observação sobre sabores" style="margin-top:8px">${esc(draft.obs.sabores||'')}</textarea></div>
     <div class="qq"><div class="ql">Observação geral</div><textarea id="o-geral" data-og rows="3" placeholder="Anote o que mais viu na visita">${esc(draft.obsg)}</textarea></div>
-    <div class="save"><div class="msg" id="smsg">${PEND[cod]?'Salva neste aparelho, aguardando internet':s?`Pesquisa salva em ${esc(dt(s.at))}`:'Ainda não pesquisado'}</div><button class="btn" id="sv" type="submit">Salvar pesquisa</button></div>
+    <div class="save"><div class="msg" id="smsg">${PEND[cod]?'Salva neste aparelho, aguardando internet':s?`Pesquisa salva em ${esc(dt(s.at))}`:'Ainda não pesquisado'}</div>${s?'<button class="btn ghost" id="lp" type="button">Limpar</button>':''}<button class="btn" id="sv" type="submit">Salvar</button></div>
    </form>
   </div>`;
   $('#det').hidden=false;$('#det').scrollTop=0;document.body.style.overflow='hidden';
@@ -412,6 +412,19 @@ async function saveRes(){
     else{PEND[cod]={...rec,cod,at:new Date().toISOString()};ls.set('mon_pend',PEND);m.textContent='Sem internet: salva neste aparelho e enviada quando o sinal voltar'}
   }
   b.disabled=false;renderBar();
+  if((RES[cod]||PEND[cod])&&openCod===cod&&!$('#lp')){const x=document.createElement('button');x.type='button';x.id='lp';x.className='btn ghost';x.textContent='Limpar';b.before(x)}
+}
+let lpArm=0,lpT=0;
+async function clearRes(){
+  const cod=openCod,b=$('#lp'),m=$('#smsg');if(!cod||!b)return;
+  if(!lpArm){lpArm=1;b.textContent='Confirmar';m.textContent='Toque em Confirmar para apagar as respostas deste cliente';clearTimeout(lpT);lpT=setTimeout(()=>{lpArm=0;if($('#lp')){$('#lp').textContent='Limpar'}},4000);return}
+  lpArm=0;clearTimeout(lpT);b.disabled=true;m.textContent='Apagando…';
+  try{
+    if(RES[cod])await rpc('monster_pesquisa_apagar',{p_token:TOKEN,p_cod:+cod});
+    delete RES[cod];delete PEND[cod];ls.set('mon_pend',PEND);
+    openDet(cod);$('#smsg').textContent='Pesquisa apagada. O cliente voltou para não pesquisado.';
+    sync(`${Object.keys(RES).length} pesquisas salvas`,'ok');renderBar();
+  }catch(e){b.disabled=false;m.textContent=e.status&&e.status<500?'Não apagou: '+e.message:'Sem internet. Tente de novo quando tiver sinal.'}
 }
 async function flush(){
   const ks=Object.keys(PEND);if(!ks.length)return;
@@ -470,6 +483,7 @@ const det=$('#det');
 det.addEventListener('click',e=>{
   const t=e.target;
   if(t.closest('#bk')){closeDet();return}
+  if(t.closest('#lp')){clearRes();return}
   if(t.closest('#dr')){const b=t.closest('#dr');toggle(openCod);const on=rota.includes(openCod);b.textContent=on?'Tirar da rota':'Colocar na rota';b.classList.toggle('ghost',on);return}
   const y=t.closest('[data-q]');if(y){const k=y.dataset.q,v=y.dataset.v;draft.resp[k]=draft.resp[k]===v?'':v;y.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',draft.resp[k]===b.dataset.v));mark()}
 });
